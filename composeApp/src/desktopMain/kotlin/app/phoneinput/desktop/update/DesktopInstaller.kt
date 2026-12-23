@@ -41,7 +41,8 @@ object DesktopInstaller {
     fun pickAsset(release: Release): ReleaseAsset? {
         val v = release.version
         return when (kind) {
-            Kind.Msi -> release.windowsMsi()
+            // 优先走同一无重启 EXE 引导路径，旧版本只有 MSI 时自动回退到同样禁重启的 MSI。
+            Kind.Msi -> release.windowsExe() ?: release.windowsMsi()
             Kind.Deb -> release.assetAny(
                 "freecontrol_${v}_amd64.deb",
                 "suixinkong_${v}_amd64.deb",
@@ -65,23 +66,15 @@ object DesktopInstaller {
     /** Starts the installer script; the caller must quit right after so files can be replaced. */
     fun launch(file: File) {
         val app = ProcessHandle.current().info().command().orElse(null) ?: throw IOException("Couldn't find FreeControl's program file.")
+        val currentPid = ProcessHandle.current().pid()
         val dir = file.parentFile
         val command = when (kind) {
-            Kind.Msi -> {
+            Kind.Msi -> if (file.extension.equals("exe", ignoreCase = true)) {
+                buildWindowsExeUpdateCommand(file, app, currentPid)
+            } else {
                 val script = File(dir, "install-update.cmd")
-                // ping as a delay: timeout.exe refuses to run without a console input.
-                script.writeText(
-                    """
-                    @echo off
-                    ping -n 3 127.0.0.1 >nul
-                    start "" /wait msiexec /i "%~1" /passive /norestart
-                    set "NEW_EXE=%ProgramFiles%\FreeControl\FreeControl.exe"
-                    if not exist "%NEW_EXE%" set "NEW_EXE=%LOCALAPPDATA%\Programs\FreeControl\FreeControl.exe"
-                    if not exist "%NEW_EXE%" set "NEW_EXE=%LOCALAPPDATA%\FreeControl\FreeControl.exe"
-                    if exist "%NEW_EXE%" (start "" "%NEW_EXE%") else (start "" "%~2")
-                    """.trimIndent().replace("\n", "\r\n"),
-                )
-                listOf("cmd", "/c", script.absolutePath, file.absolutePath, app)
+                script.writeText(buildWindowsMsiUpdateScript(), Charsets.UTF_8)
+                listOf("cmd", "/c", script.absolutePath, file.absolutePath, app, currentPid.toString())
             }
             Kind.Deb, Kind.Rpm -> {
                 val script = File(dir, "install-update.sh")
@@ -110,6 +103,54 @@ object DesktopInstaller {
             .redirectErrorStream(true)
             .start()
     }
+
+    internal fun buildWindowsExeUpdateCommand(file: File, appPath: String, currentPid: Long): List<String> = listOf(
+        file.absolutePath,
+        "/passive",
+        "/norestart",
+        "--wait-pid",
+        currentPid.toString(),
+        "--launch-after",
+        "--relaunch-path",
+        appPath,
+    )
+
+    internal fun buildWindowsMsiUpdateScript(): String = """
+        @echo off
+        setlocal EnableExtensions
+        set "MSI=%~1"
+        set "OLD_EXE=%~2"
+        set "WAIT_PID=%~3"
+        set "LOG_DIR=%LOCALAPPDATA%\FreeControl\logs"
+        if not exist "%LOG_DIR%" mkdir "%LOG_DIR%" >nul 2>&1
+        set "MSI_LOG=%LOG_DIR%\msi-update.log"
+        set /a WAIT_COUNT=0
+        :wait_pid
+        if "%WAIT_PID%"=="" goto run_msi
+        tasklist /FI "PID eq %WAIT_PID%" /FO CSV /NH 2>nul | findstr /L "\"%WAIT_PID%\"" >nul
+        if errorlevel 1 goto run_msi
+        set /a WAIT_COUNT+=1
+        if %WAIT_COUNT% GEQ 15 goto run_msi
+        ping -n 2 127.0.0.1 >nul
+        goto wait_pid
+        :run_msi
+        set /a ATTEMPT=0
+        :retry_msi
+        set /a ATTEMPT+=1
+        msiexec /i "%MSI%" /passive /norestart REBOOT=ReallySuppress MSIRESTARTMANAGERCONTROL=Disable FC_WAIT_PID=%WAIT_PID% FC_SILENT_AUTO_CLOSE=1 /l*v "%MSI_LOG%"
+        set "RC=%ERRORLEVEL%"
+        echo [%DATE% %TIME%] msiexec attempt %ATTEMPT% exit=%RC%
+        if "%RC%"=="1618" if %ATTEMPT% LSS 15 (
+          ping -n 3 127.0.0.1 >nul
+          goto retry_msi
+        )
+        if "%RC%"=="3010" echo [%DATE% %TIME%] REBOOT_SUPPRESSED (no system restart)
+        set "NEW_EXE=%ProgramFiles%\FreeControl\FreeControl.exe"
+        if not exist "%NEW_EXE%" set "NEW_EXE=%LOCALAPPDATA%\Programs\FreeControl\FreeControl.exe"
+        if not exist "%NEW_EXE%" set "NEW_EXE=%LOCALAPPDATA%\FreeControl\FreeControl.exe"
+        if exist "%NEW_EXE%" (start "" "%NEW_EXE%") else (start "" "%OLD_EXE%")
+        exit /b 0
+    """.trimIndent().replace("\n", "\r\n")
 
     /** Trimmed stdout of a successful [command], or null. */
     private fun output(vararg command: String): String? = runCatching {

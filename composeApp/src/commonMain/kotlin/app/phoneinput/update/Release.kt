@@ -51,6 +51,13 @@ data class Release(
         "PhoneInput-${version}.apk",
     )
 
+    /** Windows 安装包（含无重启引导器）。 */
+    fun windowsExe(): ReleaseAsset? = assetAny(
+        "FreeControl-${version}.exe",
+        "SuixinKong-${version}.exe",
+        "PhoneInput-${version}.exe",
+    )
+
     /** Windows 更新包：优先新名，兼容旧版 PhoneInput 附件名。 */
     fun windowsMsi(): ReleaseAsset? = assetAny(
         "FreeControl-${version}.msi",

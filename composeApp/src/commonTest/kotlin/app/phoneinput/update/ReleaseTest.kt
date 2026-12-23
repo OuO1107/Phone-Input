@@ -72,12 +72,14 @@ class ReleaseTest {
             assets = listOf(
                 ReleaseAsset("SHA256SUMS.txt", "https://example.com/sums", 100),
                 ReleaseAsset("suixinkong-1.4.24-github-debug.apk", "https://example.com/debug.apk", 100),
+                ReleaseAsset("FreeControl-1.4.24.exe", "https://example.com/FreeControl.exe", 100),
                 ReleaseAsset("FreeControl-1.4.24.msi", "https://example.com/FreeControl.msi", 100),
                 ReleaseAsset("PhoneInput-1.4.24.apk", "https://example.com/PhoneInput.apk", 100),
                 ReleaseAsset("FreeControl-1.4.24.apk", "https://example.com/FreeControl.apk", 100),
             ),
         )
         assertEquals("FreeControl-1.4.24.apk", release.androidApk()?.name)
+        assertEquals("FreeControl-1.4.24.exe", release.windowsExe()?.name)
         assertEquals("FreeControl-1.4.24.msi", release.windowsMsi()?.name)
         assertEquals("PhoneInput-1.4.24.apk", release.assetAny("phoneinput-1.4.24.apk")?.name)
 
