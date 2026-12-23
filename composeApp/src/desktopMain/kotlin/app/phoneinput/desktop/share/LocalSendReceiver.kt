@@ -31,14 +31,8 @@ internal fun downloads(): Path {
     return try { Path.of(path.value.getWideString(0)) } finally { Ole32.instance.CoTaskMemFree(path.value) }
 }
 
-private val reserved = Regex("(?i)(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])")
-
-internal fun validFileName(name: String): Boolean = name.isNotBlank() && name.length <= 255 &&
-    name.none { it < ' ' || it in "<>:\"/\\|?*" } && name.last() !in " ." &&
-    !reserved.matches(name.substringBefore('.').trimEnd())
-
 // 始终先写同目录临时文件。最终移动不用 REPLACE_EXISTING，同名文件保留原件。
-private fun place(temp: Path, name: String): Path {
+internal fun placeFile(temp: Path, name: String): Path {
     val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
     for (i in 0..9999) {
         val next = if (i == 0) name else name.take(dot) + " ($i)" + name.substring(dot)
@@ -50,11 +44,10 @@ private fun place(temp: Path, name: String): Path {
 }
 
 private fun OutputStream.reply(status: String, json: String = "", path: Path? = null) {
-    val body = json.encodeToByteArray()
-    val extra = if (path != null) "$PATH_HEADER: ${Base64.getEncoder().encodeToString(path.toAbsolutePath().toString().encodeToByteArray())}\r\n" else ""
-    write("HTTP/1.1 $status\r\nContent-Length: ${body.size}\r\nContent-Type: application/json\r\n$extra\r\n".encodeToByteArray())
-    write(body)
-    flush()
+    val extra = if (path != null) {
+        mapOf(PATH_HEADER to Base64.getEncoder().encodeToString(path.toAbsolutePath().toString().encodeToByteArray()))
+    } else emptyMap()
+    writeHttpReply(status, json, extraHeaders = extra, close = false)
 }
 
 internal fun receiveAttachment(channel: SecureChannel, proof: ByteArray, allowed: (String) -> Boolean, directory: () -> Path = ::downloads) {
@@ -100,7 +93,7 @@ internal fun receiveAttachment(channel: SecureChannel, proof: ByteArray, allowed
                 }
             }
             if (!allowed(identity)) return output.reply("403 Forbidden")
-            output.reply("200 OK", path = place(temp, name))
+            output.reply("200 OK", path = placeFile(temp, name))
         } finally {
             Files.deleteIfExists(temp)
         }

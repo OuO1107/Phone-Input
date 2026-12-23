@@ -89,6 +89,7 @@ enum class Dest(val label: StringResource, val icon: ImageVector) {
     Mouse(Res.string.common_mouse, PmIcons.Mouse),
     Keyboard(Res.string.common_keyboard, PmIcons.Keyboard),
     Screen(Res.string.common_dest_screen, PmIcons.Screen),
+    Transfer(Res.string.common_dest_transfer, PmIcons.Transfer),
 }
 
 /** Phones in portrait get a bottom bar; landscape and tablets get a rail on the left. */
@@ -99,6 +100,7 @@ fun ConnectedShell(
     onSelect: (Dest) -> Unit,
     onSettings: () -> Unit,
     showBottomBar: Boolean = true,
+    transferBadge: Boolean = false,
     content: @Composable (wide: Boolean) -> Unit,
 ) {
     // From the whole screen, not the space left: the system keyboard must not flip the layout.
@@ -109,12 +111,12 @@ fun ConnectedShell(
             ScreenShareStrip(stream)
             if (rail) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    NavRail(current, stream, onSelect, onSettings)
+                    NavRail(current, stream, transferBadge, onSelect, onSettings)
                     Box(Modifier.weight(1f).fillMaxHeight()) { content(true) }
                 }
             } else {
                 Box(Modifier.weight(1f).fillMaxWidth()) { content(false) }
-                if (showBottomBar) BottomBar(current, stream, onSelect)
+                if (showBottomBar) BottomBar(current, stream, transferBadge, onSelect)
             }
         }
         MutedTalkReminder(stream, Modifier.align(Alignment.TopCenter))
@@ -132,8 +134,8 @@ private fun micDot(stream: StreamUiState): Color? = when {
 
 /** Floating dock: the selected destination grows into a white pill with its label. */
 @Composable
-private fun BottomBar(current: Dest, stream: StreamUiState, onSelect: (Dest) -> Unit) {
-    Box(Modifier.fillMaxWidth().background(PmColors.Bg).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp)) {
+private fun BottomBar(current: Dest, stream: StreamUiState, transferBadge: Boolean, onSelect: (Dest) -> Unit) {
+    Box(Modifier.fillMaxWidth().background(PmColors.Bg).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -142,14 +144,19 @@ private fun BottomBar(current: Dest, stream: StreamUiState, onSelect: (Dest) -> 
                 .clip(RoundedCornerShape(24.dp))
                 .background(PmColors.Dock)
                 .border(1.dp, PmColors.DockLine, RoundedCornerShape(24.dp))
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Dest.entries.forEach { d ->
                 val selected = d == current
+                val dot = when (d) {
+                    Dest.Mic -> micDot(stream)
+                    Dest.Transfer -> if (transferBadge) PmColors.Accent else null
+                    else -> null
+                }
                 // The selected item is as wide as its label needs; the others share what's left.
-                DockItem(stringResource(d.label), d.icon, selected, if (d == Dest.Mic) micDot(stream) else null, if (selected) Modifier else Modifier.weight(1f)) { onSelect(d) }
+                DockItem(stringResource(d.label), d.icon, selected, dot, if (selected) Modifier else Modifier.weight(1f)) { onSelect(d) }
             }
         }
     }
@@ -168,7 +175,7 @@ private fun DockItem(label: String, icon: ImageVector, selected: Boolean, dot: C
             .background(bg)
             .clickable(src, ripple(), role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected; contentDescription = label }
-            .padding(horizontal = if (selected) 14.dp else 0.dp),
+            .padding(horizontal = if (selected) 10.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -177,22 +184,27 @@ private fun DockItem(label: String, icon: ImageVector, selected: Boolean, dot: C
             if (dot != null) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).size(8.dp).clip(CircleShape).background(dot).border(1.5.dp, if (selected) PmColors.Text else PmColors.Surface, CircleShape))
         }
         AnimatedVisibility(selected, enter = fadeIn(PmMotion.fade()) + expandHorizontally(PmMotion.slide()), exit = fadeOut(PmMotion.exit()) + shrinkHorizontally(PmMotion.exit())) {
-            Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+            Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }
 
 @Composable
-private fun NavRail(current: Dest, stream: StreamUiState, onSelect: (Dest) -> Unit, onSettings: () -> Unit) {
-    // Short screens (phone landscape) drop the labels so all five items fit.
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
+private fun NavRail(current: Dest, stream: StreamUiState, transferBadge: Boolean, onSelect: (Dest) -> Unit, onSettings: () -> Unit) {
+    // Short screens (phone landscape) drop the labels so all six items fit.
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
     Column(
-        Modifier.width(if (compact) 68.dp else 88.dp).fillMaxHeight().background(PmColors.Bg).padding(vertical = if (compact) 6.dp else 16.dp),
+        Modifier.width(if (compact) 68.dp else 88.dp).fillMaxHeight().background(PmColors.Bg).padding(vertical = if (compact) 6.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
     ) {
         Dest.entries.forEach { d ->
-            NavItem(stringResource(d.label), d.icon, d == current, if (d == Dest.Mic) micDot(stream) else null, Modifier.width(if (compact) 56.dp else 64.dp), showLabel = !compact) { onSelect(d) }
+            val dot = when (d) {
+                Dest.Mic -> micDot(stream)
+                Dest.Transfer -> if (transferBadge) PmColors.Accent else null
+                else -> null
+            }
+            NavItem(stringResource(d.label), d.icon, d == current, dot, Modifier.width(if (compact) 56.dp else 64.dp), showLabel = !compact) { onSelect(d) }
         }
         Spacer(Modifier.weight(1f))
         NavItem(stringResource(Res.string.common_settings), PmIcons.Sliders, false, null, Modifier.width(if (compact) 56.dp else 64.dp), showLabel = !compact, onClick = onSettings)

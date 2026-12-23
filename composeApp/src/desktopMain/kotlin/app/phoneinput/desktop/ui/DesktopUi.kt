@@ -34,10 +34,13 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import app.phoneinput.transfer.ui.FileTransferPage
+import app.phoneinput.transfer.ui.IncomingTransferDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,29 +133,122 @@ fun TitleStatus(state: DesktopState) {
 fun DesktopRoot(state: DesktopState, controller: DesktopController) {
     var showQr by remember { mutableStateOf(false) }
     var showWireless by remember { mutableStateOf(false) }
+    var showTransfer by remember { mutableStateOf(false) }
+    val transferState by controller.transferState.collectAsState()
     Box(Modifier.fillMaxSize()) {
-        DesktopLayout(state, controller, onShowQr = { showQr = true }, onWireless = { showWireless = true })
+        DesktopLayout(
+            state = state,
+            controller = controller,
+            showTransfer = showTransfer,
+            transferBadge = transferState.hasBadge,
+            onSelectTransfer = { showTransfer = it },
+            onShowQr = { showQr = true },
+            onWireless = { showWireless = true },
+        ) {
+            FileTransferPage(
+                state = transferState,
+                canOpenFolder = controller.transferPlatform.canOpenFolder,
+                canRevealFile = controller.transferPlatform.canRevealFile,
+                onRefresh = controller.transferService::refreshPeers,
+                onAddManualPeer = controller.transferService::addManualPeer,
+                onPickFiles = controller::pickTransferFiles,
+                onPickFolder = controller::pickTransferFolder,
+                onAddText = controller.transferService::addText,
+                onRemoveQueueItem = controller.transferService::removeQueueItem,
+                onClearQueue = controller.transferService::clearQueue,
+                onSendQueueTo = controller.transferService::sendQueueTo,
+                onCancelSession = controller.transferService::cancelSession,
+                onDismissFinishedTasks = controller.transferService::dismissFinishedTasks,
+                onSetAutoAccept = controller.transferService::setAutoAccept,
+                onSetAlias = controller.transferService::setAlias,
+                onChangeSavePath = controller::pickTransferSaveDir,
+                onOpenSaveFolder = controller.transferService::openSaveFolder,
+                onRevealFile = controller.transferService::revealFile,
+                onCopyText = controller.transferService::copyText,
+                onClearHistory = controller.transferService::clearHistory,
+                onClearNotice = controller.transferService::clearNotice,
+            )
+        }
         if (showQr) QrOverlay(state, onClose = { showQr = false })
         if (showWireless) WirelessOverlay(state, controller, onClose = { showWireless = false })
+        transferState.incomingOffer?.let { offer ->
+            IncomingTransferDialog(
+                offer = offer,
+                onAccept = controller.transferService::acceptIncoming,
+                onReject = controller.transferService::rejectIncoming,
+            )
+        }
     }
 }
 
 @Composable
-private fun DesktopLayout(state: DesktopState, controller: DesktopController, onShowQr: () -> Unit, onWireless: () -> Unit) {
+private fun DesktopLayout(
+    state: DesktopState,
+    controller: DesktopController,
+    showTransfer: Boolean,
+    transferBadge: Boolean,
+    onSelectTransfer: (Boolean) -> Unit,
+    onShowQr: () -> Unit,
+    onWireless: () -> Unit,
+    transferContent: @Composable () -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize().background(PmColors.Bg)) {
         if (maxWidth >= 820.dp) {
             Row(Modifier.fillMaxSize()) {
                 Sidebar(state, controller, onShowQr, Modifier.width(280.dp).fillMaxHeight())
                 Box(Modifier.width(1.dp).fillMaxHeight().background(PmColors.Border))
-                MainPane(state, controller, onWireless, Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()))
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    DesktopPageTabs(showTransfer, transferBadge, onSelectTransfer)
+                    if (showTransfer) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) { transferContent() }
+                    } else {
+                        MainPane(state, controller, onWireless, Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()))
+                    }
+                }
             }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Sidebar(state, controller, onShowQr, Modifier.fillMaxWidth(), scroll = false)
-                Box(Modifier.fillMaxWidth().height(1.dp).background(PmColors.Border))
-                MainPane(state, controller, onWireless, Modifier.fillMaxWidth())
+                DesktopPageTabs(showTransfer, transferBadge, onSelectTransfer)
+                if (showTransfer) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 520.dp)) { transferContent() }
+                } else {
+                    Sidebar(state, controller, onShowQr, Modifier.fillMaxWidth(), scroll = false)
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(PmColors.Border))
+                    MainPane(state, controller, onWireless, Modifier.fillMaxWidth())
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DesktopPageTabs(showTransfer: Boolean, transferBadge: Boolean, onSelect: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(PmColors.Bg)
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DesktopTabPill("控制台", PmIcons.Grid, selected = !showTransfer, dot = false) { onSelect(false) }
+        DesktopTabPill("文件互传", PmIcons.Transfer, selected = showTransfer, dot = transferBadge) { onSelect(true) }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(PmColors.Border))
+}
+
+@Composable
+private fun DesktopTabPill(label: String, icon: ImageVector, selected: Boolean, dot: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(PmRadius.Control))
+            .background(if (selected) PmColors.Surface2 else Color.Transparent)
+            .border(1.dp, if (selected) PmColors.BorderStrong else Color.Transparent, RoundedCornerShape(PmRadius.Control))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = if (selected) PmColors.Accent else PmColors.TextMuted, modifier = Modifier.size(16.dp))
+        Text(label, color = if (selected) PmColors.Text else PmColors.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        if (dot) Box(Modifier.size(7.dp).clip(CircleShape).background(PmColors.Accent))
     }
 }
 

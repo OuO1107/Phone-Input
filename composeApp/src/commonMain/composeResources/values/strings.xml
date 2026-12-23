@@ -22,6 +22,7 @@
     <string name="common_connecting">Connecting…</string>
     <string name="common_copy">Copy</string>
     <string name="common_dest_screen">Screen</string>
+    <string name="common_dest_transfer">Transfer</string>
     <string name="common_disconnect">Disconnect</string>
     <string name="common_dont_allow">Don't allow</string>
     <string name="common_down">Down</string>

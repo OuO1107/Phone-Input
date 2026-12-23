@@ -135,6 +135,16 @@ object PmIcons {
     val ArrowRight = stroke("ArrowRight", "M5 12h14", "M13 5l7 7-7 7")
     val Gyro = stroke("Gyro", circle(12f, 12f, 3f), "M12 2v4", "M12 18v4", "M2 12h4", "M18 12h4")
     val Present = stroke("Present", "M2 3h20", "M4 3v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3", "M12 16v5", "M8 21h8")
+    val Transfer = stroke("Transfer", "M7 7h12", "M15 3l4 4-4 4", "M17 17H5", "M9 13l-4 4 4 4")
+    val Folder = stroke("Folder", "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z")
+    val FileDoc = stroke("FileDoc", "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M8 13h8", "M8 17h5")
+    val Message = stroke("Message", "M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V7a2 2 0 0 1 2-2z", "M8 10h8", "M8 14h5")
+    val Send = stroke("Send", "M22 2L11 13", "M22 2l-7 20-4-9-9-4 20-7z")
+    val Upload = stroke("Upload", "M12 16V4", "M7 9l5-5 5 5", "M4 20h16")
+    val Download = stroke("Download", "M12 4v12", "M7 11l5 5 5-5", "M4 20h16")
+    val History = stroke("History", "M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5", "M12 7v5l3 2")
+    val Globe = stroke("Globe", circle(12f, 12f, 9f), "M3 12h18", "M12 3a14 14 0 0 1 0 18", "M12 3a14 14 0 0 0 0 18")
+    val Server = stroke("Server", "M4 4h16v6H4z", "M4 14h16v6H4z", "M8 7h.01", "M8 17h.01")
 
     val Stop = ImageVector.Builder("Stop", 24.dp, 24.dp, 24f, 24f).apply {
         addPath(

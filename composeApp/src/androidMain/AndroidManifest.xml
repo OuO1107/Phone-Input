@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 读取当前 Wi-Fi 的 SSID/网络 ID，作为“每个网络记住上次电脑”的指纹；不申请定位权限。 -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- 局域网文件互传（LocalSend v2）UDP 组播发现需要 MulticastLock。 -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

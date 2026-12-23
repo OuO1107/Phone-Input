@@ -24,12 +24,15 @@ import app.phoneinput.desktop.net.BluetoothStatus
 import app.phoneinput.desktop.net.SpeakerStreamer
 import app.phoneinput.desktop.net.UsbStatus
 import app.phoneinput.desktop.screen.ScreenController
+import app.phoneinput.desktop.share.DesktopTransferPlatform
 import app.phoneinput.desktop.share.DisplayChoice
 import app.phoneinput.desktop.share.PcShareServer
 import app.phoneinput.desktop.share.receiveAttachment
 import app.phoneinput.desktop.share.ShareRequest
 import app.phoneinput.desktop.share.ShareSession
 import app.phoneinput.desktop.share.ViewerGrant
+import app.phoneinput.transfer.LocalSendService
+import app.phoneinput.transfer.TransferUiState
 import app.phoneinput.desktop.screen.ScreenUi
 import app.phoneinput.protocol.ControlMsg
 import app.phoneinput.desktop.win.Autostart
@@ -181,6 +184,15 @@ class DesktopController : AutoCloseable {
     /** The phone's own sound on this computer's speakers. */
     private val phoneSound = app.phoneinput.desktop.audio.PhoneSoundPlayer()
 
+    /** 局域网文件互传（LocalSend v2）适配与服务，与旧附件隧道共用同一保存目录。 */
+    internal val transferPlatform = DesktopTransferPlatform(
+        hostName = hostName,
+        prefs = prefs,
+        connectedPeerIps = { server.snapshot.value.connected.map { it.address } },
+    )
+    internal val transferService = LocalSendService(transferPlatform)
+    internal val transferState: StateFlow<TransferUiState> get() = transferService.state
+
     /** This computer's screen on phones (and Basic-mode phones sending theirs). */
     private val viewerPrefs = prefs.node("trustedViewers")
     private val share = PcShareServer(
@@ -199,7 +211,7 @@ class DesktopController : AutoCloseable {
             injector != null
         },
         isConnectedPeer = { address -> server.snapshot.value.connected.any { it.address == address } },
-        onAttachment = { channel, proof -> receiveAttachment(channel, proof, server::allowsAttachment) },
+        onAttachment = { channel, proof -> receiveAttachment(channel, proof, server::allowsAttachment, transferPlatform::saveDir) },
         onSource = { conn -> screen.openBasic(conn) },
     )
     private val bluetooth = BluetoothBridge(server, HostInfo.os, "随心控 on $hostName") { status -> _state.update { it.copy(bluetooth = status) } }
@@ -247,6 +259,7 @@ class DesktopController : AutoCloseable {
         adb.start()
         share.start()
         bluetooth.start()
+        transferService.start()
 
         scope.launch { updater.state.collect { u -> _state.update { it.copy(update = u) } } }
         scope.launch {
@@ -510,8 +523,17 @@ class DesktopController : AutoCloseable {
         runCatching { Desktop.getDesktop().browse(URI(url)) }
     }
 
+    fun pickTransferFiles() = transferPlatform.pickFiles(transferService::addItems)
+
+    fun pickTransferFolder() = transferPlatform.pickFolderToSend(transferService::addItems)
+
+    fun pickTransferSaveDir() = transferPlatform.pickSaveDirectory { path ->
+        transferService.refreshSavePath(path.toAbsolutePath().toString())
+    }
+
     override fun close() {
         Log.i("随心控 closing")
+        transferService.close()
         officeRelay?.close()
         screen.close()
         share.close()

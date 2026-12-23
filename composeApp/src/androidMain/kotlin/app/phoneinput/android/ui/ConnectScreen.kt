@@ -102,6 +102,8 @@ fun ConnectScreen(
     qrBusy: Boolean,
     onOpenLive: () -> Unit,
     onSettings: () -> Unit,
+    onTransfer: () -> Unit = {},
+    transferBadge: Boolean = false,
 ) {
     var mode by rememberSaveable { mutableStateOf(Transport.WiFi) }
     val discovery = remember { DiscoveryClient() }
@@ -207,7 +209,7 @@ fun ConnectScreen(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TopBar(onSettings)
+                    TopBar(onSettings, onTransfer, transferBadge)
                     Title(compact = true)
                     status()
                     TransportSelector(mode, onSelect = { mode = it })
@@ -221,7 +223,7 @@ fun ConnectScreen(
                 Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp),
             ) {
-                TopBar(onSettings)
+                TopBar(onSettings, onTransfer, transferBadge)
                 Title(compact)
                 status()
                 TransportSelector(mode, onSelect = { mode = it })
@@ -272,15 +274,27 @@ fun ConnectScreen(
 }
 
 @Composable
-private fun TopBar(onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TopBar(onSettings: () -> Unit, onTransfer: () -> Unit, transferBadge: Boolean) {
+    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Image(
             painter = painterResource(Res.drawable.app_icon),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)),
         )
-        Text(stringResource(Res.string.brand_name), color = PmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = PmDisplay, modifier = Modifier.padding(start = 10.dp).weight(1f))
+        Text(stringResource(Res.string.brand_name), color = PmColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = PmDisplay, modifier = Modifier.padding(start = 6.dp).weight(1f))
+        Row(
+            Modifier.clip(RoundedCornerShape(14.dp))
+                .background(PmColors.Surface2)
+                .clickable(onClick = onTransfer)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(PmIcons.Transfer, contentDescription = null, tint = PmColors.Accent, modifier = Modifier.size(16.dp))
+            Text("文件互传", color = PmColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (transferBadge) Box(Modifier.size(6.dp).clip(CircleShape).background(PmColors.Accent))
+        }
         BarIconButton(PmIcons.Sliders, stringResource(Res.string.common_settings), onSettings)
     }
 }

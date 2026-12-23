@@ -22,6 +22,7 @@
     <string name="common_connecting">正在连接…</string>
     <string name="common_copy">复制</string>
     <string name="common_dest_screen">屏幕</string>
+    <string name="common_dest_transfer">互传</string>
     <string name="common_disconnect">断开连接</string>
     <string name="common_dont_allow">不允许</string>
     <string name="common_down">下</string>

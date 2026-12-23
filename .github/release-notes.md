@@ -1,26 +1,30 @@
-# 随心控（FreeControl）1.4.25
+<!-- prerelease -->
+# 随心控（FreeControl）v1.4.28-prerelease
 
-正式更名「随心控 / FreeControl」，并换上主人拍板的新图标（悬浮半球语音球）。
+新增独立「文件互传」页（电脑端与手机端共用界面，简体中文），基于仓库已有 `transfer/LocalSend.kt` 扩展标准 LocalSend v2 局域网双向互传，不合并 `main`，供真机验收使用。
 
-## 本次更新
+## 本次新增
 
-- **正式更名**：应用名、窗口标题、托盘、安装包名、关于页和更新提示统一为随心控 / FreeControl；不再合并或跟随官方 1.5.0 更新。
-- **新图标全尺寸**：桌面端、手机端、平板端、托盘、安装包和快捷方式全部换成新图标。
-- **更新链路修复**：继续走 OuO1107/Phone-Input 的 Release；更新器支持 `FreeControl-*` 新附件名并兼容旧 `PhoneInput-*` / `suixinkong-*` 命名，下载后按 `SHA256SUMS.txt` 校验，固定落到用户更新目录。GitHub API 限流或不可用时自动从 Release 页面兜底；Windows 版跟随系统代理，避免直连 GitHub 过慢。
-- **自动连接电脑**：已配对电脑并行探测，谁先应答连谁；单台短超时，不阻塞其他电脑；优先当前局域网设备，并按网络记住上次成功连接的电脑。回家自动连家里、到办公室自动连办公室，无需手动打断。
-- **版本**：1.4.25。旧的 1.4.23 APK 是 debuggable 构建（自更新关闭），需要手动覆盖安装一次 1.4.25；之后可在软件内自动更新。
+- **附近设备列表**：UDP 组播（`224.0.0.167:53317`）+ `/24` HTTP `/register` 主动探测 + 随心控已连接设备优先探测 + 手动输入 IP/端口添加；展示设备名、类型、地址、协议与在线/离线状态，支持刷新。
+- **发送**：支持多选文件、选择文件夹（保留相对目录结构）、发送文本消息（带 `preview`），统一进入多选发送队列，点击设备立即发送。
+- **接收**：全局接收确认弹窗（即使不在互传页也会弹出），展示来源设备、文件列表、总大小与文本预览，可接收或拒绝；提供「自动接收」开关并记住设置。
+- **传输进度**：每文件独立进度条、已传/总大小、实时速度、预计剩余时间，支持发送端与接收端取消；取消/失败自动清理 `.part` 临时文件；同名文件自动追加 `(1)` 不覆盖原件。
+- **保存路径设置**：电脑端默认系统下载目录（可在互传页修改并记住，同时同步到原有快捷附件通道）；手机端默认系统 `Download/FreeControl`（Android 10+ 走 MediaStore 免权限），支持通过 SAF 自定义保存目录并记住。
+- **历史记录**：持久化发送/接收记录（文件名、大小、时间、对端、状态），文本记录支持一键复制，电脑端接收文件支持打开所在位置，支持二次确认清空。
+- **协议复用与互通**：复用 `transfer/LocalSend.kt`（保留原有加密隧道附件通道 `ATTACHMENT=80` 完全兼容），局域网客户端同时支持 HTTP 与 HTTPS（校验证书指纹），服务端监听 HTTP `53317`（被占用自动回退备用端口并提示）。
 
 ## 下载
 
 | 平台 | 文件 |
 |---|---|
-| Android 8.0+ | `FreeControl-1.4.25.apk` |
-| Windows 10/11 | `FreeControl-1.4.25.msi` 或 `FreeControl-1.4.25.exe` |
-| Linux (Debian / Ubuntu) — beta | `freecontrol_1.4.25_amd64.deb` |
-| Linux (Fedora / openSUSE) — beta | `freecontrol-1.4.25.x86_64.rpm` |
+| Android 8.0+ | `FreeControl-1.4.28.apk` |
+| Windows 10/11 | `FreeControl-1.4.28.msi` 或 `FreeControl-1.4.28.exe` |
 
-校验文件：`SHA256SUMS.txt`。安装包未签名，Windows 如提示“Windows 已保护你的电脑”，请点“更多信息 → 仍要运行”。
+校验文件：`SHA256SUMS.txt`。
 
-## 兼容说明
+## 待真机验收与已知缺口
 
-用户可见处统一为随心控 / FreeControl；`app.phoneinput` 包名、`phoneinput://` 链接、`PhoneInputProtocol`、协议魔数、`X-PhoneInput-Path`、旧升级 UUID、Windows 注册表值名 `PhoneInput` 等内部标识保留，确保旧版能检测到新版、覆盖安装保留设置且新旧设备可互通。旧日志目录 `%LOCALAPPDATA%\PhoneInput` 仅作兼容回退，新日志在 `%LOCALAPPDATA%\FreeControl\logs\freecontrol.log`。
+- 需主人真机验收：电脑端与手机端同局域网双向各传一个文件（含确认弹窗、进度、取消、保存路径修改、历史记录）。
+- 本环境未安装官方 LocalSend App，尚未对官方 LocalSend 实机验证互通（代码按 LocalSend v2 规范实现）。
+- 本机服务端默认广播 `protocol: http`；若遇到仅接受 HTTPS 的官方客户端，暂未内置自签 TLS 证书服务端。暂不支持 `download: true` 反向链接下载与 PIN 校验。
+- Android 端仅在随心控打开/进程存活时监听 `53317`，被系统杀进程后需重新打开接收。

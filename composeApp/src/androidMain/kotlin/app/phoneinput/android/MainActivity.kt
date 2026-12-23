@@ -49,9 +49,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.phoneinput.android.stream.LinkState
 import app.phoneinput.android.stream.StreamController
+import app.phoneinput.android.transfer.AndroidTransferHost
+import app.phoneinput.android.ui.AndroidFileTransferScreen
 import app.phoneinput.android.ui.ConnectScreen
 import app.phoneinput.android.ui.ConnectingScreen
 import app.phoneinput.android.ui.ConnectedShell
+import app.phoneinput.transfer.ui.IncomingTransferDialog
 import app.phoneinput.android.ui.Dest
 import app.phoneinput.android.ui.GuideScreen
 import app.phoneinput.android.ui.WelcomeScreen
@@ -139,6 +142,7 @@ class MainActivity : ComponentActivity() {
         hideNavigationBar()
         val settings = AppSettings.get(this)
         AppUpdates.init(this)
+        AndroidTransferHost.ensureStarted(applicationContext, settings)
         registerNetworkCallbacks()
         Buzzer.init(applicationContext)
         if (savedInstanceState == null) {
@@ -162,6 +166,7 @@ class MainActivity : ComponentActivity() {
         lanNetworkCallback?.let { runCatching { cm?.unregisterNetworkCallback(it) } }
         defaultNetworkCallback = null
         lanNetworkCallback = null
+        if (isFinishing) AndroidTransferHost.stop()
         super.onDestroy()
     }
 
@@ -194,6 +199,8 @@ private enum class Screen(val dest: Dest?) {
     Mouse(Dest.Mouse),
     Keyboard(Dest.Keyboard),
     ScreenHub(Dest.Screen),
+    Transfer(Dest.Transfer),
+    StandaloneTransfer(null),
     PcScreen(null),
     Settings(null),
     Welcome(null),
@@ -225,6 +232,8 @@ private fun AndroidRoot(
     var settingsReturn by rememberSaveable { mutableStateOf(Screen.Connect) }
     var keyboardReturn by rememberSaveable { mutableStateOf(Screen.Overview) }
     var guideReturn by rememberSaveable { mutableStateOf(Screen.Connect) }
+    val transferService = AndroidTransferHost.service
+    val transferState = transferService?.state?.collectAsState()?.value
     var pendingHost by remember { mutableStateOf<Host?>(null) }
     var switchingTo by rememberSaveable { mutableStateOf<String?>(null) }
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
@@ -435,6 +444,7 @@ private fun AndroidRoot(
             Screen.Guide -> guideReturn
             Screen.Settings -> settingsReturn
             Screen.Keyboard -> keyboardReturn
+            Screen.StandaloneTransfer -> Screen.Connect
             Screen.Connecting -> {
                 cancelAutoProbe()
                 if (StreamController.state.value.link == LinkState.Connecting) StreamController.stop(context)
@@ -478,7 +488,10 @@ private fun AndroidRoot(
                 qrBusy = request?.link != null,
                 onOpenLive = { screen = Screen.Overview },
                 onSettings = ::openSettings,
+                onTransfer = { screen = Screen.StandaloneTransfer },
+                transferBadge = transferState?.hasBadge == true,
             )
+            Screen.StandaloneTransfer -> AndroidFileTransferScreen(onBack = { screen = Screen.Connect })
             Screen.Connecting -> Box(Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp)) {
                 ConnectingScreen(stream, onOpen = { if (screen == Screen.Connecting) screen = Screen.Overview })
             }
@@ -514,6 +527,7 @@ private fun AndroidRoot(
                     onSettings = ::openSettings,
                     // The system keyboard takes the bottom of the screen; Keyboard has a Back arrow instead.
                     showBottomBar = dest != Dest.Keyboard,
+                    transferBadge = transferState?.hasBadge == true,
                 ) { wide ->
                     when (dest) {
                         Dest.Overview -> OverviewScreen(stream, settings, wide, onOpen = ::open, onSettings = ::openSettings, onSuixin = { screen = Screen.Suixin })
@@ -525,8 +539,18 @@ private fun AndroidRoot(
                                 ScreenHub(stream, settings, onOpenPcScreen = { screen = Screen.PcScreen })
                             }
                         }
+                        Dest.Transfer -> AndroidFileTransferScreen()
                     }
                 }
+            }
+        }
+        transferState?.incomingOffer?.let { offer ->
+            if (transferService != null) {
+                IncomingTransferDialog(
+                    offer = offer,
+                    onAccept = transferService::acceptIncoming,
+                    onReject = transferService::rejectIncoming,
+                )
             }
         }
     }

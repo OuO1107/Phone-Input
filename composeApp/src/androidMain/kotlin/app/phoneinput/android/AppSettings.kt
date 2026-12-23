@@ -148,6 +148,18 @@ class AppSettings private constructor(context: Context) {
         get() = prefs.getInt("previewMode", 0)
         set(value) { prefs.edit().putInt("previewMode", value).apply() }
 
+    /** 局域网文件互传（LocalSend v2）设置：自动接收、本机显示名、自定义保存目录。 */
+    val localSendAutoAccept = BoolPref("localSendAutoAccept", false)
+    var localSendAlias: String?
+        get() = prefs.getString("localSendAlias", null)
+        set(value) { prefs.edit().putString("localSendAlias", value).apply() }
+    var localSendSaveUri: String?
+        get() = prefs.getString("localSendSaveUri", null)
+        set(value) { prefs.edit().putString("localSendSaveUri", value).apply() }
+    var localSendSaveLabel: String?
+        get() = prefs.getString("localSendSaveLabel", null)
+        set(value) { prefs.edit().putString("localSendSaveLabel", value).apply() }
+
     // 槽位按地址绑定，不随最近连接顺序变化，也不改原来的设备名。
     fun computerKey(slot: Int): String? = prefs.getString("suixinComputer$slot", null)
     fun bindComputer(slot: Int, host: Host) {
